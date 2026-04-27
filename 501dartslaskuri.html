@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Green Darts Counter</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --primary-green: #2e7d32;
+            --dark-green: #1b5e20;
+            --light-green: #4caf50;
+            --gold: #ffd700;
+            --bg: #121212;
+            --text: #ffffff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        #setup-screen {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            gap: 20px;
+        }
+
+        .header {
+            background-color: var(--dark-green);
+            width: 100%;
+            padding: 15px 0;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border-bottom: 3px solid var(--gold);
+        }
+
+        .game-container {
+            display: none;
+            width: 100%;
+            max-width: 500px;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: space-around;
+            padding: 20px 10px;
+            background: linear-gradient(180deg, var(--dark-green), #0a2b0c);
+        }
+
+        .player-box {
+            text-align: center;
+            padding: 10px;
+            border-radius: 10px;
+            width: 45%;
+            transition: transform 0.3s;
+        }
+
+        .player-box.active {
+            border: 2px solid var(--gold);
+            transform: scale(1.05);
+            background: rgba(255, 215, 0, 0.1);
+        }
+
+        .score {
+            font-size: 3rem;
+            font-weight: 800;
+            margin: 5px 0;
+        }
+
+        .checkout-hint {
+            height: 25px;
+            color: var(--gold);
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        .input-section {
+            background: #1e1e1e;
+            flex-grow: 1;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .multiplier-btns {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            flex-grow: 1;
+        }
+
+        button {
+            border: none;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            padding: 15px;
+            cursor: pointer;
+            transition: opacity 0.1s;
+        }
+
+        button:active { opacity: 0.6; }
+
+        .btn-mult { background-color: #444; }
+        .btn-mult.active { background-color: var(--primary-green); border: 2px solid white; }
+        .btn-num { background-color: #333; }
+        .btn-enter { background-color: var(--primary-green); grid-column: span 2; }
+        .btn-del { background-color: #c62828; }
+       
+        .setup-btn {
+            background-color: var(--primary-green);
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+        }
+
+        input[type="number"] {
+            padding: 10px;
+            font-size: 1rem;
+            border-radius: 5px;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="setup-screen">
+    <h1 style="color: var(--light-green)">DARTS 501</h1>
+    <label>Legit voittoon:</label>
+    <input type="number" id="legs-to-win" value="3" min="1" max="10">
+    <button class="setup-btn" onclick="startGame()">ALOITA PELI</button>
+</div>
+
+<div id="game-container" class="game-container">
+    <div class="header">501 - FIRST TO <span id="target-legs">3</span></div>
+   
+    <div class="scoreboard">
+        <div id="p1-box" class="player-box active">
+            <h3>Pelaaja 1</h3>
+            <div id="p1-score" class="score">501</div>
+            <div id="p1-hint" class="checkout-hint"></div>
+            <div id="p1-legs">Legit: 0</div>
+        </div>
+        <div id="p2-box" class="player-box">
+            <h3>Pelaaja 2</h3>
+            <div id="p2-score" class="score">501</div>
+            <div id="p2-hint" class="checkout-hint"></div>
+            <div id="p2-legs">Legit: 0</div>
+        </div>
+    </div>
+
+    <div class="input-section">
+        <div style="text-align: center; font-size: 1.5rem; color: var(--gold); margin-bottom: 5px;">
+            Heitto <span id="dart-count">1</span>/3: <span id="current-input">0</span>
+        </div>
+       
+        <div class="multiplier-btns">
+            <button id="m1" class="btn-mult active" onclick="setMultiplier(1)">Single</button>
+            <button id="m2" class="btn-mult" onclick="setMultiplier(2)">Double</button>
+            <button id="m3" class="btn-mult" onclick="setMultiplier(3)">Triple</button>
+        </div>
+
+        <div class="numpad">
+            <button class="btn-num" onclick="pressNum(20)">20</button>
+            <button class="btn-num" onclick="pressNum(19)">19</button>
+            <button class="btn-num" onclick="pressNum(18)">18</button>
+            <button class="btn-num" onclick="pressNum(17)">17</button>
+            <button class="btn-num" onclick="pressNum(16)">16</button>
+            <button class="btn-num" onclick="pressNum(15)">15</button>
+            <button class="btn-num" onclick="pressNum(14)">14</button>
+            <button class="btn-num" onclick="pressNum(13)">13</button>
+            <button class="btn-num" onclick="pressNum(12)">12</button>
+            <button class="btn-num" onclick="pressNum(25)">BULL</button>
+            <button class="btn-num" onclick="pressNum(0)">0 (Miss)</button>
+            <button class="btn-del" onclick="undoDart()">UNDO</button>
+            <button class="btn-enter" onclick="submitDart()">HEITÄ</button>
+            <button class="btn-num" style="grid-column: span 3; background: #444;" onclick="toggleOtherNums()">Muut numerot...</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let players = [
+        { score: 501, legs: 0, lastTurnScore: 501 },
+        { score: 501, legs: 0, lastTurnScore: 501 }
+    ];
+    let currentPlayer = 0;
+    let multiplier = 1;
+    let dartsThrown = 0;
+    let turnTotal = 0;
+    let targetLegs = 3;
+
+    const checkoutTable = {
+        170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
+        160: "T20 T20 D20", 100: "T20 D20", 60: "S20 D20", 50: "Bull", 40: "D20", 32: "D16"
+        // Tähän voi lisätä loputtomasti variaatioita, mutta käytetään logiikkaa alla
+    };
+
+    function startGame() {
+        targetLegs = document.getElementById('legs-to-win').value;
+        document.getElementById('target-legs').innerText = targetLegs;
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('game-container').style.display = 'flex';
+        updateDisplay();
+    }
+
+    function setMultiplier(m) {
+        multiplier = m;
+        document.querySelectorAll('.btn-mult').forEach(b => b.classList.remove('active'));
+        document.getElementById('m' + m).classList.add('active');
+    }
+
+    function pressNum(n) {
+        if (n === 25 && multiplier === 3) return; // Triple Bullia ei ole
+        let val = n * multiplier;
+        submitDart(val);
+    }
+
+    function submitDart(value) {
+        let p = players[currentPlayer];
+        let remaining = p.score - value;
+
+        if (remaining < 0 || remaining === 1) {
+            alert("BUST!");
+            endTurn(true);
+            return;
+        }
+
+        p.score = remaining;
+        turnTotal += value;
+        dartsThrown++;
+
+        if (remaining === 0) {
+            if (multiplier === 2 || (value === 50 && multiplier === 1)) {
+                winLeg();
+                return;
+            } else {
+                alert("Pitää lopettaa tuplaan!");
+                p.score += value; // Peru
+                endTurn(true);
+                return;
+            }
+        }
+
+        if (turnTotal === 180) {
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+
+        if (dartsThrown === 3) {
+            endTurn();
+        }
+       
+        updateDisplay();
+        setMultiplier(1);
+    }
+
+    function endTurn(isBust = false) {
+        if (isBust) {
+            players[currentPlayer].score = players[currentPlayer].lastTurnScore;
+        } else {
+            players[currentPlayer].lastTurnScore = players[currentPlayer].score;
+        }
+       
+        currentPlayer = currentPlayer === 0 ? 1 : 0;
+        dartsThrown = 0;
+        turnTotal = 0;
+        updateDisplay();
+    }
+
+    function winLeg() {
+        players[currentPlayer].legs++;
+        if (players[currentPlayer].legs >= targetLegs) {
+            alert("PELAAJA " + (currentPlayer + 1) + " VOITTI PELIN!");
+            location.reload();
+        } else {
+            alert("Pelaaja " + (currentPlayer + 1) + " voitti legin!");
+            players[0].score = 501;
+            players[1].score = 501;
+            players[0].lastTurnScore = 501;
+            players[1].lastTurnScore = 501;
+            endTurn();
+        }
+    }
+
+    function getHint(score) {
+        if (score > 170 || score < 2) return "";
+        if (score === 170) return "T20, T20, BULL";
+        if (score <= 40 && score % 2 === 0) return "D" + (score/2);
+        if (score <= 50 && score === 50) return "BULL";
+       
+        // Yksinkertaistettu laskuri optimaaliselle reitille
+        if (score > 60) return "T20 -> ...";
+        if (score <= 60 && score > 40) return "S" + (score - 40) + " -> D20";
+        return "Etsi tupla!";
+    }
+
+    function updateDisplay() {
+        document.getElementById('p1-score').innerText = players[0].score;
+        document.getElementById('p2-score').innerText = players[1].score;
+        document.getElementById('p1-legs').innerText = "Legit: " + players[0].legs;
+        document.getElementById('p2-legs').innerText = "Legit: " + players[1].legs;
+       
+        document.getElementById('p1-box').classList.toggle('active', currentPlayer === 0);
+        document.getElementById('p2-box').classList.toggle('active', currentPlayer === 1);
+       
+        document.getElementById('dart-count').innerText = dartsThrown + 1;
+       
+        document.getElementById('p1-hint').innerText = getHint(players[0].score);
+        document.getElementById('p2-hint').innerText = getHint(players[1].score);
+    }
+
+    function toggleOtherNums() {
+        let n = prompt("Syötä luku (1-20):");
+        if (n > 0 && n <= 20) pressNum(parseInt(n));
+    }
+   
+    function undoDart() {
+        // Yksinkertainen reset tähän hätään jos menee pieleen
+        alert("Paina OK nollataksesi heitot tältä vuorolta");
+        players[currentPlayer].score = players[currentPlayer].lastTurnScore;
+        dartsThrown = 0;
+        turnTotal = 0;
+        updateDisplay();
+    }
+</script>
+
+</body>
+</html>
